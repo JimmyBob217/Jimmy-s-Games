@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game shelf</title>
+<meta name="description" content="Games I made. Pick one and play.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #eceef3; --surface: #ffffff; --fg: #14172b; --muted: #5a5f78; --line: #d3d7e3;
+  --accent: #3a35e8; --accent-fg: #ffffff;
+  --font-display: "Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --bg: #12131c; --surface: #1b1d2a; --fg: #eceef8; --muted: #a0a5c0; --line: #2d3044; --accent: #8f8cff; --accent-fg: #12131c; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); }
+header.mast { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; padding-bottom: 24px; border-bottom: 2px solid var(--fg); }
+.mast h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(2.4rem, 8vw, 4.5rem); line-height: .95; letter-spacing: -.03em; text-wrap: balance; min-width: 0; overflow-wrap: anywhere; }
+.mast p { margin: 8px 0 0; color: var(--muted); font-size: 1.05rem; max-width: 46ch; }
+.count { font-family: var(--font-mono); font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 20px; }
+.chip { font: 500 .8rem var(--font-mono); text-transform: uppercase; letter-spacing: .06em; padding: 7px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: transparent; color: var(--fg); cursor: pointer; }
+.chip:hover { border-color: var(--fg); }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.cover { aspect-ratio: 16 / 10; width: 100%; }
+.cover svg { display: block; width: 100%; height: 100%; }
+.body { padding: 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tag { font: 500 .72rem var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.tag.ex { color: var(--accent); }
+.card h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.card p { margin: 0; color: var(--muted); font-size: .95rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.actions { margin-top: auto; padding-top: 6px; }
+.btn { font: 600 .95rem var(--font-body); padding: 10px 18px; border-radius: 8px; border: 1.5px solid var(--accent); background: var(--accent); color: var(--accent-fg); text-decoration: none; display: inline-block; }
+.btn:hover { filter: brightness(1.08); }
+.soon { font-size: .85rem; color: var(--muted); }
+.empty { border: 2px dashed var(--line); border-radius: 10px; padding: 40px 20px; text-align: center; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { .card { transition: transform .15s ease; } .card:hover { transform: translateY(-3px); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast" id="mast"></header>
+  <div class="filters" id="filters"></div>
+  <div id="grid"></div>
+</div>
+
+<script>
+/* ============================================================
+   EDIT THIS PART TO ADD YOUR GAMES
+
+   Copy one of the blocks inside "games" and change it:
+     title:    the game's name
+     desc:     one or two sentences about it
+     url:      the https:// link where people can play it
+     platform: Scratch, Unity WebGL, itch.io or Other web
+
+   Delete the two "Example" games when yours are in.
+   Keep the commas between games and the quotation marks.
+   ============================================================ */
+var SHELF = {
+  name: "Game shelf",
+  tagline: "Games I made. Pick one and play.",
+  games: [
+    {
+      title: "Sky Hopper",
+      desc: "Example card. Replace this with a game of yours: a title, a short description and a link where people can play it.",
+      url: "",
+      platform: "Scratch",
+      example: true
+    },
+    {
+      title: "Lantern Run",
+      desc: "Example card. Each game gets its own cover and a Play button that opens the game in a new tab.",
+      url: "",
+      platform: "Unity WebGL",
+      example: true
+    }
+  ]
+};
+/* ============================================================
+   Nothing below needs to change.
+   ============================================================ */
+
+(function () {
+  var filter = "All";
+  var mast = document.getElementById("mast");
+  var filtersEl = document.getElementById("filters");
+  var gridEl = document.getElementById("grid");
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) { return function () { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }; }
+  function isHttps(u) { return typeof u === "string" && /^https:\/\//i.test(u); }
+
+  function cover(g) {
+    var seed = hash(g.title), r = rng(seed), hue = seed % 360;
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 160 100");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    svg.setAttribute("aria-hidden", "true");
+    var defs = document.createElementNS(NS, "defs");
+    var lg = document.createElementNS(NS, "linearGradient");
+    var gid = "g" + seed;
+    lg.setAttribute("id", gid); lg.setAttribute("x1", "0"); lg.setAttribute("y1", "0"); lg.setAttribute("x2", "1"); lg.setAttribute("y2", "1");
+    [[0, "hsl(" + hue + " 72% 52%)"], [1, "hsl(" + ((hue + 50) % 360) + " 78% 38%)"]].forEach(function (s) {
+      var st = document.createElementNS(NS, "stop"); st.setAttribute("offset", s[0]); st.setAttribute("stop-color", s[1]); lg.appendChild(st);
+    });
+    defs.appendChild(lg); svg.appendChild(defs);
+    var bg = document.createElementNS(NS, "rect");
+    bg.setAttribute("width", "160"); bg.setAttribute("height", "100"); bg.setAttribute("fill", "url(#" + gid + ")"); svg.appendChild(bg);
+    for (var i = 0; i < 6; i++) {
+      var sh = document.createElementNS(NS, r() > 0.5 ? "circle" : "rect");
+      var x = r() * 160, y = r() * 100, s = 14 + r() * 36;
+      if (sh.tagName === "circle") { sh.setAttribute("cx", x); sh.setAttribute("cy", y); sh.setAttribute("r", s / 2); }
+      else { sh.setAttribute("x", x); sh.setAttribute("y", y); sh.setAttribute("width", s); sh.setAttribute("height", s); sh.setAttribute("transform", "rotate(" + Math.round(r() * 60) + " " + x + " " + y + ")"); }
+      sh.setAttribute("fill", "#ffffff"); sh.setAttribute("fill-opacity", (0.1 + r() * 0.16).toFixed(2));
+      svg.appendChild(sh);
+    }
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("x", "80"); t.setAttribute("y", "70"); t.setAttribute("text-anchor", "middle");
+    t.setAttribute("font-size", "56"); t.setAttribute("font-weight", "800"); t.setAttribute("fill", "#ffffff");
+    t.setAttribute("font-family", "Bricolage Grotesque, Arial Black, sans-serif");
+    t.textContent = (g.title.trim().charAt(0) || "?").toUpperCase();
+    svg.appendChild(t);
+    var wrap = el("div", "cover"); wrap.appendChild(svg); return wrap;
+  }
+
+  function card(g) {
+    var c = el("article", "card");
+    c.appendChild(cover(g));
+    var b = el("div", "body");
+    var top = el("div", "row");
+    top.appendChild(el("span", "tag", g.platform || "Other web"));
+    if (g.example) top.appendChild(el("span", "tag ex", "Example"));
+    b.appendChild(top);
+    b.appendChild(el("h2", null, g.title));
+    if (g.desc) b.appendChild(el("p", null, g.desc));
+    var a = el("div", "actions");
+    if (isHttps(g.url)) {
+      var link = el("a", "btn", "Play");
+      link.href = g.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      a.appendChild(link);
+    } else {
+      a.appendChild(el("span", "soon", "No play link yet"));
+    }
+    b.appendChild(a); c.appendChild(b); return c;
+  }
+
+  function renderMast() {
+    var left = el("div");
+    left.appendChild(el("h1", null, SHELF.name));
+    if (SHELF.tagline) left.appendChild(el("p", null, SHELF.tagline));
+    mast.appendChild(left);
+    var n = SHELF.games.length;
+    mast.appendChild(el("div", "count", n + (n === 1 ? " game" : " games")));
+    document.title = SHELF.name;
+  }
+
+  function renderList() {
+    var plats = ["All"];
+    SHELF.games.forEach(function (g) { var p = g.platform || "Other web"; if (plats.indexOf(p) < 0) plats.push(p); });
+    filtersEl.textContent = "";
+    if (plats.length > 2) plats.forEach(function (p) {
+      var ch = el("button", "chip", p); ch.type = "button";
+      ch.setAttribute("aria-pressed", p === filter ? "true" : "false");
+      ch.addEventListener("click", function () { filter = p; renderList(); });
+      filtersEl.appendChild(ch);
+    });
+    gridEl.textContent = "";
+    var shown = SHELF.games.filter(function (g) { return filter === "All" || (g.platform || "Other web") === filter; });
+    if (!shown.length) {
+      gridEl.className = "";
+      gridEl.appendChild(el("div", "empty", "No games here yet. Check back soon."));
+    } else {
+      gridEl.className = "grid";
+      shown.forEach(function (g) { gridEl.appendChild(card(g)); });
+    }
+  }
+
+  renderMast();
+  renderList();
+})();
+</script>
+</body>
+</html>
