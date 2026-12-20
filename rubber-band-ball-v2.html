@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Rubber Band Ball — Tap Everyone!</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial,system-ui,sans-serif;background:#7bd7f4;color:#49334f;touch-action:manipulation}
+#wrap{position:relative;width:100%;height:100%;overflow:hidden;background:#8edfff}
+canvas{width:100%;height:100%;display:block;touch-action:manipulation}
+.top{position:absolute;top:10px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#fff8e9;border:2px solid #d7c69b;border-radius:22px;box-shadow:0 3px 0 #b9a77d;padding:5px 12px;min-width:75px;text-align:center;font-weight:900;font-size:17px;color:#4b3b55}
+.pill small{display:block;font-size:9px;letter-spacing:1.5px;color:#8a8190}
+#tap{pointer-events:auto;border:0;border-radius:20px;background:linear-gradient(#ffe36b,#ffb51c);box-shadow:0 3px 0 #c57c08;color:#754707;font-size:15px;font-weight:1000;padding:7px 20px}
+#bar{position:absolute;top:53px;left:14px;right:14px;height:8px;border-radius:8px;background:#f7f1df;border:1px solid #c7d5b4;overflow:hidden}
+#barin{height:100%;width:0;background:linear-gradient(90deg,#25c98b,#a4df50)}
+#upTab{position:absolute;right:0;top:39%;border:0;border-radius:12px 0 0 12px;background:#ffc13b;color:#65400c;padding:13px 7px;writing-mode:vertical-rl;transform:rotate(180deg);font-weight:1000;box-shadow:0 3px 0 #b87a12}
+#shop{display:none;position:absolute;right:8px;top:67px;bottom:10px;width:min(265px,43%);overflow:auto;background:rgba(74,53,91,.94);border:3px solid #654c78;border-radius:15px;padding:7px;box-shadow:0 4px 16px #42314d55}
+#shop.open{display:block}#shop h3{color:#fff3d6;margin:3px 5px 7px;font-size:16px}
+.buy{display:block;width:100%;text-align:left;border:2px solid #d9c6a7;border-radius:10px;background:linear-gradient(#fffdf5,#f3e5ca);padding:7px 9px;margin:6px 0;color:#4b4053;font-weight:900}
+.buy:disabled{opacity:.55}.buy span{float:right}.buy small{display:block;font-size:10px;color:#716776;font-weight:650;margin-top:2px}
+#hint{position:absolute;bottom:11px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:18px;padding:7px 13px;background:#563a66df;color:white;font-size:11px;font-weight:800}
+#toast{position:absolute;top:75px;left:50%;transform:translateX(-50%);display:none;background:#e85c39;color:white;border:2px solid #fff0d5;border-radius:12px;padding:8px 12px;font-size:12px;font-weight:900;box-shadow:0 3px 0 #a63f2a;max-width:80%;text-align:center}
+@media(max-width:520px){.pill{font-size:14px;padding:5px 8px}.pill small{font-size:8px}#tap{font-size:13px;padding:7px 12px}#shop{width:54%}}
+</style></head>
+<body><div id="wrap">
+<canvas id="c"></canvas>
+<div class="top"><div class="pill"><small>BANDS</small><span id="bands">0</span></div><button id="tap">✦ +1 / tap</button><div class="pill"><small>🪙 COINS</small><span id="coins">0</span></div></div>
+<div id="bar"><div id="barin"></div></div>
+<button id="upTab">UPGRADES ★</button><div id="shop"><h3>✦ UPGRADES</h3><div id="items"></div></div>
+<div id="toast"></div><div id="hint">Tap the ball to wrap it in colorful rubber bands!</div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
+let bands=0,coins=0,power=1,auto=0,spin=0,scale=1,pop=0,toastTimer=0;
+let lv={coin:0,rainbow:0,thick:0,mega:0,golden:0,lucky:0};
+const upgrades=[
+ ['coin','🧲 Coin Magnet',30,'Earn extra coins for every band'],
+ ['rainbow','🌈 Rainbow Boost',65,'Increase coin rewards'],
+ ['thick','🟤 Thick Bands',90,'Make your rubber band ball bigger'],
+ ['mega','🚀 Mega Taps',130,'Chance to add bonus bands'],
+ ['golden','🌟 Golden Rain',180,'Earn coins automatically'],
+ ['lucky','🍀 Lucky Charm',240,'Chance for a big band bonus']
+];
+const cost=u=>Math.floor(u[2]*Math.pow(1.65,lv[u[0]]));
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';toastTimer=2.8}
+function update(){
+ $('bands').textContent=Math.floor(bands).toLocaleString();$('coins').textContent=Math.floor(coins).toLocaleString();
+ $('tap').textContent='✦ +'+power+' / tap';$('barin').style.width=(bands%100)+'%';
+ $('items').innerHTML=upgrades.map(u=>`<button class="buy" data-k="${u[0]}" ${coins<cost(u)?'disabled':''}>${u[1]} <span>Lv ${lv[u[0]]}</span><small>🪙 ${cost(u).toLocaleString()} — ${u[3]}</small></button>`).join('');
+}
+function tap(){let n=power;if(lv.mega&&Math.random()<Math.min(.6,lv.mega*.09))n+=Math.ceil(Math.random()*4);if(lv.lucky&&Math.random()<.08*lv.lucky)n+=10;
+ bands+=n;coins+=n*(1+lv.coin*.35)*(1+lv.rainbow*.25);scale=Math.min(1.9,1+Math.log1p(bands)/17+lv.thick*.055);spin+=.7;pop=.35;
+ if(bands>0&&Math.floor(bands/100)>Math.floor((bands-n)/100)){toast('🎉 Amazing! Your rubber band ball is growing!')}
+ update();
+}
+$('tap').onclick=tap;canvas.addEventListener('pointerdown',e=>{if(e.target===canvas)tap()});
+$('upTab').onclick=()=>$('shop').classList.toggle('open');
+$('items').onclick=e=>{let b=e.target.closest('[data-k]');if(!b)return;let u=upgrades.find(x=>x[0]===b.dataset.k),c=cost(u);if(coins<c)return;coins-=c;lv[u[0]]++;update();toast(u[1]+' upgraded!')};
+function resize(){let d=Math.min(devicePixelRatio||1,2);canvas.width=innerWidth*d;canvas.height=innerHeight*d;ctx.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
+function city(w,h){
+ let horizon=h*.58,g=ctx.createLinearGradient(0,0,0,horizon);g.addColorStop(0,'#71d4ff');g.addColorStop(1,'#d1f5ff');ctx.fillStyle=g;ctx.fillRect(0,0,w,horizon);
+ ctx.fillStyle='#ffdb42';ctx.beginPath();ctx.arc(w*.78,h*.15,Math.min(w,h)*.045,0,7);ctx.fill();
+ const buildings=[[.08,.29,.085,.29,'#f2a09b'],[.18,.35,.09,.23,'#f8d27d'],[.29,.31,.10,.27,'#a4d6d0'],[.42,.37,.09,.21,'#efb4a7'],[.54,.30,.10,.28,'#9fd4e8'],[.67,.35,.09,.23,'#f5ce7b'],[.79,.28,.11,.30,'#a7d68b'],[.91,.36,.08,.22,'#e9b4ce']];
+ buildings.forEach(([x,y,bw,bh,col])=>{ctx.fillStyle=col;ctx.fillRect(w*x,h*y,w*bw,h*bh);ctx.fillStyle='#fff1bd';for(let yy=h*y+10;yy<h*(y+bh)-5;yy+=15)for(let xx=w*x+7;xx<w*(x+bw)-5;xx+=12)ctx.fillRect(xx,yy,5,7)});
+ for(let x of [.13,.32,.68,.87]){ctx.fillStyle='#98602f';ctx.fillRect(w*x-3,h*.51,6,h*.09);ctx.fillStyle='#32bd69';ctx.beginPath();ctx.arc(w*x,h*.5,Math.min(w,h)*.038,0,7);ctx.fill();ctx.fillStyle='#ffdb54';ctx.beginPath();ctx.arc(w*x-8,h*.49,3,0,7);ctx.fill()}
+ ctx.fillStyle='#efce91';ctx.fillRect(0,horizon,w,h-horizon);ctx.strokeStyle='#d8b77f';ctx.lineWidth=1;
+ for(let x=0;x<w;x+=w*.17){ctx.beginPath();ctx.moveTo(x,horizon);ctx.lineTo(x-w*.02,h);ctx.stroke()}
+ for(let y=horizon+h*.17;y<h;y+=h*.17){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+ ctx.fillStyle='#52c989';ctx.fillRect(0,h-9,w,9);
+}
+function ball(w,h,t){
+ let cx=w*.49,cy=h*.405,r=Math.min(w*.19,h*.24)*scale;r=Math.min(r,w*.28,h*.30);
+ ctx.fillStyle='#9b693c55';ctx.beginPath();ctx.ellipse(cx,h*.78,r*1.2,13,0,0,7);ctx.fill();
+ // tapered wooden bucket
+ let top=cy+r*.60,bottom=h*.78,bw=r*1.04;ctx.beginPath();ctx.moveTo(cx-bw*.5,top);ctx.lineTo(cx+bw*.5,top);ctx.lineTo(cx+bw*.62,bottom);ctx.lineTo(cx-bw*.62,bottom);ctx.closePath();ctx.fillStyle='#a96d38';ctx.fill();ctx.strokeStyle='#704522';ctx.lineWidth=3;ctx.stroke();
+ ctx.strokeStyle='#704522';ctx.lineWidth=2;for(let i=1;i<5;i++){let y=top+(bottom-top)*i/5;ctx.beginPath();ctx.moveTo(cx-bw*.5-(i*.02*bw),y);ctx.lineTo(cx+bw*.5+(i*.02*bw),y);ctx.stroke()}
+ ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.clip();
+ let grad=ctx.createRadialGradient(cx-r*.3,cy-r*.4,r*.05,cx,cy,r);grad.addColorStop(0,'#ffe7ad');grad.addColorStop(1,'#d88b2e');ctx.fillStyle=grad;ctx.fillRect(cx-r,cy-r,2*r,2*r);
+ const colors=['#f448a0','#ffd52f','#20c6bf','#8053df','#f47735','#45a6ed','#9ddd38'];
+ let count=Math.min(150,10+Math.floor(bands*.48)+lv.thick*8);
+ for(let i=0;i<count;i++){
+  let a=i*2.399+spin*.22,rad=r*(.15+.63*((i*7%13)/13)),x=cx+Math.cos(a)*rad,y=cy+Math.sin(a)*rad;
+  ctx.save();ctx.translate(x,y);ctx.rotate(a*.7+Math.sin(i)*.5);ctx.strokeStyle=colors[i%colors.length];ctx.lineWidth=Math.max(2,r*.045);ctx.lineCap='round';
+  ctx.beginPath();ctx.ellipse(0,0,r*(.24+(i%4)*.055),r*(.09+(i%3)*.018),0,0,Math.PI*2);ctx.stroke();ctx.restore();
+ }
+ // a few large loose loops crossing the surface
+ for(let i=0;i<5;i++){ctx.save();ctx.translate(cx,cy);ctx.rotate(i*1.17+spin*.08);ctx.strokeStyle=colors[(i+2)%colors.length];ctx.lineWidth=Math.max(3,r*.035);ctx.beginPath();ctx.ellipse(0,0,r*.82,r*(.22+i*.035),.25,0,Math.PI*2);ctx.stroke();ctx.restore()}
+ ctx.restore();
+ // loose flying bands
+ for(let i=0;i<3;i++){let a=t*.7+i*2.1;ctx.strokeStyle=colors[i+1];ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(cx+Math.cos(a)*r*.9,cy+Math.sin(a)*r*.7,r*.55,r*.13,a,0,Math.PI*2);ctx.stroke()}
+ if(pop>0){ctx.fillStyle='#ffdc42';ctx.font='bold 18px Arial';for(let i=0;i<6;i++){let a=i*Math.PI/3+t*2;ctx.fillText('✦',cx+Math.cos(a)*r,cy+Math.sin(a)*r)}}
+}
+let last=performance.now();function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;spin+=dt*.18;pop=Math.max(0,pop-dt);if(lv.golden){coins+=lv.golden*dt*.15}if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').style.display='none'}let w=innerWidth,h=innerHeight;ctx.clearRect(0,0,w,h);city(w,h);ball(w,h,now/1000);update();requestAnimationFrame(frame)}
+update();requestAnimationFrame(frame);
+})();
+</script></body></html>
