@@ -10326,6 +10326,125 @@ img,video{-webkit-user-drag:none;user-drag:none}
   </div>
 </div>
 
+<style id="sfg-board-css">
+#sfgLb{z-index:30}
+#sfgLb .card{max-width:440px}
+#sfgLb h1{margin:0 0 4px}
+#sfgLb .sub{margin:0 0 10px;color:#5b6577;font-size:14px}
+#sfgTabs{display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
+#sfgTabs button{border:2px solid #1a2433;background:transparent;color:#1a2433;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:900;cursor:pointer}
+#sfgTabs button[aria-pressed="true"]{background:#1a2433;color:#ffd166}
+#sfgRows{overflow-y:auto;text-align:left;flex:1;min-height:60px;margin-bottom:12px}
+.sfgRow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;font-weight:800;color:#1a2433}
+.sfgRow:nth-child(odd){background:rgba(26,36,51,.06)}
+.sfgRow.me{background:#ffd166;outline:2px solid #ff5a3c}
+.sfgRk{width:30px;text-align:center;font-size:18px}
+.sfgNm{flex:1;min-width:0}
+.sfgNm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfgNm small{display:block;font-weight:700;color:#5b6577;font-size:12px}
+.sfgSc{font-size:18px;color:#e83a1e}
+.sfgEmpty{text-align:center;color:#5b6577;padding:24px 8px;font-weight:700}
+#sfgNameBox{margin:10px 0 4px;text-align:center}
+#sfgNameBox label{display:block;font-size:13px;font-weight:800;color:#5b6577;margin-bottom:4px}
+#sfgNameBox input{width:70%;max-width:220px;padding:10px 12px;border:2px solid #1a2433;border-radius:12px;font-size:16px;font-weight:800;text-align:center;background:#fff;color:#1a2433}
+#sfgRankMsg{font-weight:900;color:#e83a1e;margin:6px 0 0;min-height:1.2em}
+</style>
+<script id="sfg-board">
+/* Local leaderboard + local save for the standalone copy (no Tapit needed).
+   Scores and game progress live in this browser's localStorage. */
+(function(){
+  var K_SAVE='sfg_save_v1', K_BOARD='sfg_board_v1', K_NAME='sfg_name_v1', MAX_KEEP=100, SHOW=10;
+  function rd(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+  function wr(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  var T=window.tapit; if(!T) return;
+
+  // Progress (Hard unlock, coins, gun skins...) now persists in this browser.
+  T.save=function(o){ if(o && typeof o==='object') wr(K_SAVE,o); };
+  T.load=function(){ return rd(K_SAVE,null); };
+
+  var board=rd(K_BOARD,[]); if(!Array.isArray(board)) board=[];
+  var lastId=null, tab='ALL', root=null;
+
+  function save(){ board.sort(function(a,b){ return b.score-a.score || a.t-b.t; }); board=board.slice(0,MAX_KEEP); wr(K_BOARD,board); }
+  function cleanName(n){ return String(n||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,12); }
+  function savedName(){ return cleanName(rd(K_NAME,'')); }
+  function rankOf(id){ for(var i=0;i<board.length;i++) if(board[i].id===id) return i+1; return null; }
+
+  function el(tag,cls,txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
+
+  function build(){
+    root=el('div','screen'); root.id='sfgLb';
+    var card=el('div','card');
+    card.appendChild(el('h1',null,'LEADERBOARD'));
+    card.appendChild(el('p','sub','Top scores saved on this device'));
+    var tabs=el('div'); tabs.id='sfgTabs';
+    ['ALL','EASY','MEDIUM','HARD'].forEach(function(n){
+      var b=el('button',null,n); b.type='button'; b.setAttribute('data-tab',n);
+      b.addEventListener('click',function(){ tab=n; render(); });
+      tabs.appendChild(b);
+    });
+    card.appendChild(tabs);
+    var rows=el('div'); rows.id='sfgRows'; card.appendChild(rows);
+    var row=el('div','btnRow');
+    var close=el('button','btn btnMain','Close'); close.type='button';
+    close.addEventListener('click',function(){ root.style.display='none'; });
+    row.appendChild(close); card.appendChild(row);
+    root.appendChild(card); document.body.appendChild(root);
+  }
+
+  function render(){
+    var tabs=root.querySelectorAll('#sfgTabs button');
+    for(var i=0;i<tabs.length;i++) tabs[i].setAttribute('aria-pressed', tabs[i].getAttribute('data-tab')===tab?'true':'false');
+    var rows=root.querySelector('#sfgRows'); rows.textContent='';
+    var list=board.filter(function(e){ return tab==='ALL' || e.diff===tab; }).slice(0,SHOW);
+    if(!list.length){ rows.appendChild(el('div','sfgEmpty','No scores here yet. Go set one!')); return; }
+    list.forEach(function(e,i){
+      var r=el('div','sfgRow'+(e.id===lastId?' me':''));
+      r.appendChild(el('div','sfgRk', i===0?'\uD83E\uDD47':i===1?'\uD83E\uDD48':i===2?'\uD83E\uDD49':String(i+1)));
+      var nm=el('div','sfgNm'); nm.appendChild(el('b',null,e.name||'Player'));
+      nm.appendChild(el('small',null,'Wave '+e.wave+' \u2022 '+e.diff+' \u2022 '+e.map));
+      r.appendChild(nm);
+      r.appendChild(el('div','sfgSc',Number(e.score).toLocaleString()));
+      rows.appendChild(r);
+    });
+  }
+
+  function open(){ if(!root) build(); render(); root.style.display='flex'; }
+  T.openLeaderboard=open;
+
+  // Name box on the GAME OVER screen. Editing it renames the run you just finished.
+  function showNameBox(entry){
+    var scr=document.getElementById('overScr'); if(!scr) return;
+    var old=document.getElementById('sfgNameBox'); if(old) old.parentNode.removeChild(old);
+    var box=el('div'); box.id='sfgNameBox';
+    var lab=el('label',null,'Your name for the leaderboard'); lab.setAttribute('for','sfgName');
+    var inp=document.createElement('input'); inp.id='sfgName'; inp.type='text'; inp.maxLength=12;
+    inp.placeholder='Player'; inp.value=entry.name==='Player'?'':entry.name; inp.autocomplete='off';
+    inp.addEventListener('input',function(){
+      var n=cleanName(inp.value); entry.name=n||'Player'; wr(K_NAME,n); save();
+    });
+    // keep typing from triggering game keys
+    ['keydown','keyup','keypress'].forEach(function(ev){ inp.addEventListener(ev,function(e){ e.stopPropagation(); }); });
+    box.appendChild(lab); box.appendChild(inp);
+    var msg=el('p'); msg.id='sfgRankMsg';
+    var rk=rankOf(entry.id);
+    msg.textContent = rk===1 ? '\uD83E\uDD47 New #1 on this device!' : (rk && rk<=SHOW ? 'You made the top '+SHOW+': #'+rk : '');
+    box.appendChild(msg);
+    var btns=scr.querySelector('.btnRow'); btns.parentNode.insertBefore(box,btns);
+  }
+
+  window.sfgBoard={
+    record:function(r){
+      try{
+        var e={ id:Date.now()+'-'+Math.floor(Math.random()*1e6), t:Date.now(),
+          name:savedName()||'Player', score:Math.max(0,Math.floor(r.score)||0),
+          wave:Math.max(1,Math.floor(r.wave)||1), diff:String(r.diff||''), map:String(r.map||'') };
+        board.push(e); lastId=e.id; save(); showNameBox(e);
+      }catch(err){}
+    }
+  };
+})();
+</script>
 <script>
 function onReady(fn){ if(document.readyState!=='loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
 
@@ -12045,6 +12164,7 @@ onReady(async function(){
     try{ bgm.play('ending'); }catch(e){}
     try{ if(window.tapit && window.tapit.haptic) window.tapit.haptic('error'); }catch(e){}
     try{ if(window.tapit && window.tapit.reportScore) window.tapit.reportScore(state.score); }catch(e){}
+    try{ if(window.sfgBoard) window.sfgBoard.record({ score:state.score, wave:state.wave, diff:curDiff().label, map:curMap().label }); }catch(e){}
     $('finalScore').textContent = state.score;
     $('finalWave').textContent = 'Reached wave '+state.wave+'  •  '+state.score+' pts  •  '+curDiff().label+'  •  '+curMap().label;
     $('overScr').style.display='flex';
