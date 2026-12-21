@@ -10347,36 +10347,93 @@ img,video{-webkit-user-drag:none;user-drag:none}
 #sfgNameBox{margin:10px 0 4px;text-align:center}
 #sfgNameBox label{display:block;font-size:13px;font-weight:800;color:#5b6577;margin-bottom:4px}
 #sfgNameBox input{width:70%;max-width:220px;padding:10px 12px;border:2px solid #1a2433;border-radius:12px;font-size:16px;font-weight:800;text-align:center;background:#fff;color:#1a2433}
+#sfgScope{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
+#sfgScope button{border:2px solid #ff5a3c;background:transparent;color:#a1260d;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:900;cursor:pointer}
+#sfgScope button[aria-pressed="true"]{background:#ff5a3c;color:#fff}
+.sfgNote{font-size:12px;font-weight:800;color:#a1260d;text-align:center;padding:4px 6px 8px}
 #sfgRankMsg{font-weight:900;color:#e83a1e;margin:6px 0 0;min-height:1.2em}
 </style>
 <script id="sfg-board">
-/* Local leaderboard + local save for the standalone copy (no Tapit needed).
-   Scores and game progress live in this browser's localStorage. */
+/* Leaderboard + saved progress for the standalone copy (no Tapit needed).
+   - Progress and a personal top list always live in this browser (localStorage).
+   - If DB_URL below is filled in, scores are also sent to / read from a shared
+     Firebase Realtime Database, which makes the leaderboard worldwide. */
 (function(){
-  var K_SAVE='sfg_save_v1', K_BOARD='sfg_board_v1', K_NAME='sfg_name_v1', MAX_KEEP=100, SHOW=10;
+  /* ===== PASTE YOUR FIREBASE REALTIME DATABASE URL BETWEEN THE QUOTES =====
+     Looks like: https://your-project-default-rtdb.firebaseio.com           */
+  var DB_URL = '';
+  /* ===================================================================== */
+
+  var BASE = String(DB_URL||'').trim().replace(/\/+$/,'');
+  if (!/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(\/[^\s]*)?$/.test(BASE)) BASE = '';
+  var K_SAVE='sfg_save_v1', K_BOARD='sfg_board_v1', K_NAME='sfg_name_v1', MAX_KEEP=100, SHOW=10, TIMEOUT=8000;
   function rd(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
   function wr(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
   var T=window.tapit; if(!T) return;
 
-  // Progress (Hard unlock, coins, gun skins...) now persists in this browser.
+  // Progress (Hard unlock, coins, gun skins...) persists in this browser.
   T.save=function(o){ if(o && typeof o==='object') wr(K_SAVE,o); };
   T.load=function(){ return rd(K_SAVE,null); };
 
   var board=rd(K_BOARD,[]); if(!Array.isArray(board)) board=[];
-  var lastId=null, tab='ALL', root=null;
+  var lastId=null, tab='ALL', scope=BASE?'WORLD':'MINE', root=null, renderTok=0, renameTimer=null;
 
-  function save(){ board.sort(function(a,b){ return b.score-a.score || a.t-b.t; }); board=board.slice(0,MAX_KEEP); wr(K_BOARD,board); }
+  function byScore(a,b){ return b.score-a.score || a.t-b.t; }
+  function save(){ board.sort(byScore); board=board.slice(0,MAX_KEEP); wr(K_BOARD,board); }
   function cleanName(n){ return String(n||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,12); }
   function savedName(){ return cleanName(rd(K_NAME,'')); }
   function rankOf(id){ for(var i=0;i<board.length;i++) if(board[i].id===id) return i+1; return null; }
-
   function el(tag,cls,txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
 
+  /* ---------- shared (worldwide) board ---------- */
+  function http(path, opts){
+    var ctl = (typeof AbortController!=='undefined') ? new AbortController() : null;
+    var timer = setTimeout(function(){ if(ctl) ctl.abort(); }, TIMEOUT);
+    opts = opts || {}; if(ctl) opts.signal = ctl.signal;
+    return fetch(BASE+path, opts).then(function(r){ clearTimeout(timer); if(!r.ok) throw new Error('http '+r.status); return r.json(); },
+                                        function(e){ clearTimeout(timer); throw e; });
+  }
+  function pushOnline(e){
+    if(!BASE) return;
+    var rec={ name:e.name, score:e.score, wave:e.wave, diff:e.diff, map:e.map, t:e.t }, body={};
+    body['all/'+e.id]=rec; body[e.diff+'/'+e.id]=rec;
+    http('/scores.json',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }).catch(function(){});
+  }
+  function renameOnline(e){
+    if(!BASE) return;
+    clearTimeout(renameTimer);
+    renameTimer=setTimeout(function(){
+      var body={}; body['all/'+e.id+'/name']=e.name; body[e.diff+'/'+e.id+'/name']=e.name;
+      http('/scores.json',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }).catch(function(){});
+    },700);
+  }
+  function fetchWorld(which){
+    return http('/scores/'+(which==='ALL'?'all':which)+'.json?orderBy=%22score%22&limitToLast='+SHOW).then(function(o){
+      var a=[]; o=o||{};
+      Object.keys(o).forEach(function(k){
+        var v=o[k]; if(!v || typeof v!=='object') return;
+        a.push({ id:k, name:cleanName(v.name)||'Player', score:Number(v.score)||0, wave:Number(v.wave)||1,
+                 diff:String(v.diff||'').slice(0,10), map:String(v.map||'').slice(0,16), t:Number(v.t)||0 });
+      });
+      a.sort(byScore); return a.slice(0,SHOW);
+    });
+  }
+
+  /* ---------- leaderboard screen ---------- */
   function build(){
     root=el('div','screen'); root.id='sfgLb';
     var card=el('div','card');
     card.appendChild(el('h1',null,'LEADERBOARD'));
-    card.appendChild(el('p','sub','Top scores saved on this device'));
+    var sub=el('p','sub'); sub.id='sfgSub'; card.appendChild(sub);
+    if(BASE){
+      var sc=el('div'); sc.id='sfgScope';
+      [['WORLD','\uD83C\uDF0D Worldwide'],['MINE','This device']].forEach(function(x){
+        var b=el('button',null,x[1]); b.type='button'; b.setAttribute('data-scope',x[0]);
+        b.addEventListener('click',function(){ scope=x[0]; render(); });
+        sc.appendChild(b);
+      });
+      card.appendChild(sc);
+    }
     var tabs=el('div'); tabs.id='sfgTabs';
     ['ALL','EASY','MEDIUM','HARD'].forEach(function(n){
       var b=el('button',null,n); b.type='button'; b.setAttribute('data-tab',n);
@@ -10391,12 +10448,9 @@ img,video{-webkit-user-drag:none;user-drag:none}
     row.appendChild(close); card.appendChild(row);
     root.appendChild(card); document.body.appendChild(root);
   }
-
-  function render(){
-    var tabs=root.querySelectorAll('#sfgTabs button');
-    for(var i=0;i<tabs.length;i++) tabs[i].setAttribute('aria-pressed', tabs[i].getAttribute('data-tab')===tab?'true':'false');
+  function paint(list, note){
     var rows=root.querySelector('#sfgRows'); rows.textContent='';
-    var list=board.filter(function(e){ return tab==='ALL' || e.diff===tab; }).slice(0,SHOW);
+    if(note) rows.appendChild(el('div','sfgNote',note));
     if(!list.length){ rows.appendChild(el('div','sfgEmpty','No scores here yet. Go set one!')); return; }
     list.forEach(function(e,i){
       var r=el('div','sfgRow'+(e.id===lastId?' me':''));
@@ -10408,11 +10462,21 @@ img,video{-webkit-user-drag:none;user-drag:none}
       rows.appendChild(r);
     });
   }
-
+  function localList(){ return board.filter(function(e){ return tab==='ALL' || e.diff===tab; }).slice(0,SHOW); }
+  function render(){
+    var tok=++renderTok, world = BASE && scope==='WORLD';
+    var t1=root.querySelectorAll('#sfgTabs button'); for(var i=0;i<t1.length;i++) t1[i].setAttribute('aria-pressed', t1[i].getAttribute('data-tab')===tab?'true':'false');
+    var t2=root.querySelectorAll('#sfgScope button'); for(var j=0;j<t2.length;j++) t2[j].setAttribute('aria-pressed', t2[j].getAttribute('data-scope')===scope?'true':'false');
+    root.querySelector('#sfgSub').textContent = world ? 'Best scores from players all over the world' : 'Top scores saved on this device';
+    if(!world){ paint(localList()); return; }
+    var rows=root.querySelector('#sfgRows'); rows.textContent=''; rows.appendChild(el('div','sfgEmpty','Loading\u2026'));
+    fetchWorld(tab).then(function(list){ if(tok===renderTok) paint(list); },
+                         function(){ if(tok===renderTok) paint(localList(),"Couldn't reach the world board right now. Showing this device's scores."); });
+  }
   function open(){ if(!root) build(); render(); root.style.display='flex'; }
   T.openLeaderboard=open;
 
-  // Name box on the GAME OVER screen. Editing it renames the run you just finished.
+  /* ---------- game over: name box ---------- */
   function showNameBox(entry){
     var scr=document.getElementById('overScr'); if(!scr) return;
     var old=document.getElementById('sfgNameBox'); if(old) old.parentNode.removeChild(old);
@@ -10421,9 +10485,8 @@ img,video{-webkit-user-drag:none;user-drag:none}
     var inp=document.createElement('input'); inp.id='sfgName'; inp.type='text'; inp.maxLength=12;
     inp.placeholder='Player'; inp.value=entry.name==='Player'?'':entry.name; inp.autocomplete='off';
     inp.addEventListener('input',function(){
-      var n=cleanName(inp.value); entry.name=n||'Player'; wr(K_NAME,n); save();
+      var n=cleanName(inp.value); entry.name=n||'Player'; wr(K_NAME,n); save(); renameOnline(entry);
     });
-    // keep typing from triggering game keys
     ['keydown','keyup','keypress'].forEach(function(ev){ inp.addEventListener(ev,function(e){ e.stopPropagation(); }); });
     box.appendChild(lab); box.appendChild(inp);
     var msg=el('p'); msg.id='sfgRankMsg';
@@ -10436,10 +10499,10 @@ img,video{-webkit-user-drag:none;user-drag:none}
   window.sfgBoard={
     record:function(r){
       try{
-        var e={ id:Date.now()+'-'+Math.floor(Math.random()*1e6), t:Date.now(),
-          name:savedName()||'Player', score:Math.max(0,Math.floor(r.score)||0),
-          wave:Math.max(1,Math.floor(r.wave)||1), diff:String(r.diff||''), map:String(r.map||'') };
-        board.push(e); lastId=e.id; save(); showNameBox(e);
+        var e={ id:Date.now().toString(36)+Math.random().toString(36).slice(2,8), t:Date.now(),
+          name:savedName()||'Player', score:Math.min(9999999,Math.max(0,Math.floor(r.score)||0)),
+          wave:Math.min(999,Math.max(1,Math.floor(r.wave)||1)), diff:String(r.diff||'').slice(0,10), map:String(r.map||'').slice(0,16) };
+        board.push(e); lastId=e.id; save(); showNameBox(e); pushOnline(e);
       }catch(err){}
     }
   };
